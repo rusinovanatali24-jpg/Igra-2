@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Редактор игры "Охота за сокровищами" PRO</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; background: white; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); overflow: hidden; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px 40px; text-align: center; }
+        .tabs { display: flex; background: #f5f5f5; border-bottom: 2px solid #ddd; }
+        .tab { flex: 1; padding: 20px; text-align: center; cursor: pointer; font-size: 1.1em; font-weight: bold; transition: all 0.3s ease; border: none; background: transparent; color: #666; }
+        .tab.active { background: white; color: #667eea; border-bottom: 3px solid #667eea; }
+        .tab-content { padding: 40px; display: none; }
+        .tab-content.active { display: block; }
+        
+        .section { margin-bottom: 30px; padding: 25px; background: #f9f9f9; border-radius: 12px; border-left: 5px solid #667eea; }
+        .section-title { font-size: 1.4em; margin-bottom: 20px; color: #333; display: flex; align-items: center; gap: 10px; }
+        
+        .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: #444; }
+        input[type="text"], input[type="number"], select, textarea { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 1rem; }
+        
+        .theme-selector { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .theme-card { padding: 15px; border: 3px solid #eee; border-radius: 12px; text-align: center; cursor: pointer; transition: 0.3s; background: white; }
+        .theme-card.selected { border-color: #667eea; background: #f0f4ff; transform: translateY(-3px); }
+        
+        .map-editor { position: relative; width: 100%; height: 600px; border: 4px solid #8b4513; border-radius: 15px; background-size: cover; background-position: center; overflow: hidden; background-color: #eee; }
+        .map-point-editor { position: absolute; width: 44px; height: 44px; cursor: move; transform: translate(-50%, -100%); filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3)); z-index: 10; }
+        .map-point-number { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); color: white; font-weight: bold; font-size: 13px; z-index: 11; }
+
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-success { background: #27ae60; color: white; }
+        .btn-danger { background: #e74c3c; color: white; }
+        .btn-primary { background: #667eea; color: white; }
+        .btn-secondary { background: #ecf0f1; color: #2c3e50; border: 1px solid #bdc3c7; }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+
+        .answer-item { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; background: white; padding: 8px; border-radius: 8px; border: 1px solid #eee; }
+        .iframe-container { background: #2d3436; color: #fab1a0; padding: 20px; border-radius: 10px; font-family: 'Courier New', monospace; font-size: 0.9em; margin-top: 15px; border-left: 4px solid #ff7675; line-height: 1.5; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎮 Редактор "Охота за сокровищами"</h1>
+            <p>Настройте свою игру до мельчайших деталей</p>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab(0)">⚙️ Настройки</button>
+            <button class="tab" onclick="switchTab(1)">❓ Вопросы</button>
+            <button class="tab" onclick="switchTab(2)">🗺️ Карта</button>
+            <button class="tab" onclick="switchTab(3)">👁️ Превью и Код</button>
+        </div>
+
+        <div class="tab-content active">
+            <div class="section">
+                <h2 class="section-title">Тема игры</h2>
+                <div class="theme-selector" id="themeSelector"></div>
+            </div>
+            <div class="section">
+                <h2 class="section-title">Игровой процесс</h2>
+                <div class="settings-grid">
+                    <div class="form-group">
+                        <label>Попыток на вопрос</label>
+                        <select id="maxAttempts">
+                            <option value="1">1 попытка</option>
+                            <option value="3" selected>3 попытки</option>
+                            <option value="999">Неограниченно</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Таймер (сек)</label>
+                        <select id="timerDuration">
+                            <option value="0">Без таймера</option>
+                            <option value="30" selected>30 секунд</option>
+                            <option value="60">60 секунд</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Баллов за ответ</label>
+                        <input type="number" id="pointsPerQuestion" value="10">
+                    </div>
+                    <div class="form-group">
+                        <label>Подсказки 50/50</label>
+                        <input type="number" id="hintsAvailable" value="2">
+                    </div>
+                </div>
+            </div>
+            <div class="section">
+                <h2 class="section-title">Финал</h2>
+                <div class="settings-grid">
+                    <div class="form-group">
+                        <label>Награда</label>
+                        <select id="finalReward">
+                            <option value="treasure">🏴‍☠️ Сундук</option>
+                            <option value="medal">🏅 Медаль</option>
+                            <option value="cup">🏆 Кубок</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Текст поздравления</label>
+                        <input type="text" id="finalMessage" value="Вы нашли все сокровища!">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-content">
+            <div class="section">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                    <h2 class="section-title" style="margin:0;">Список вопросов</h2>
+                    <button class="btn btn-success" onclick="addQuestion()">✨ Добавить вопрос</button>
+                </div>
+                <div id="questionsList"></div>
+            </div>
+        </div>
+
+        <div class="tab-content">
+            <div class="section">
+                <h2 class="section-title">Фон карты</h2>
+                <div style="display:flex; gap:15px; margin-bottom:20px; align-items: center;">
+                    <button class="btn btn-primary" onclick="document.getElementById('mapUpload').click()">📤 Загрузить свою карту</button>
+                    <input type="file" id="mapUpload" hidden accept="image/*" onchange="handleMapUpload(this)">
+                    <span style="color:#666; font-size:0.9em;">или выберите тему в настройках</span>
+                </div>
+                <div class="map-editor" id="mapEditor"></div>
+            </div>
+        </div>
+
+        <div class="tab-content">
+            <div class="section">
+                <h2 class="section-title">Интеграция в Genially</h2>
+                <p>Скопируйте этот код и вставьте в Genially (Insert -> Others):</p>
+                <div class="iframe-container" id="geniallyCode"></div>
+                <button class="btn btn-primary" style="margin-top:15px;" onclick="copyIframe()">📋 Копировать код</button>
+            </div>
+            <div style="text-align: center;">
+                <button class="btn btn-success" onclick="exportGame()" style="padding: 15px 40px; font-size: 1.2em;">💾 Скачать готовую игру (.html)</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script>
+        var editorData = {
+            theme: 'pirates',
+            customMap: null,
+            questions: []
+        };
+
+        const themes = [
+            {id:'pirates', name:'Пираты', icon:'🏴‍☠️', img:'https://img.freepik.com/free-vector/treasure-map-background-design_23-2148616535.jpg'},
+            {id:'space', name:'Космос', icon:'🚀', img:'https://img.freepik.com/free-vector/outer-space-background-with-planets_1308-80983.jpg'},
+            {id:'jungle', name:'Джунгли', icon:'🌴', img:'https://img.freepik.com/free-vector/jungle-landscape-with-vines-illustration_1308-96944.jpg'},
+            {id:'underwater', name:'Морское дно', icon:'🐠', img:'https://img.freepik.com/free-vector/underwater-background-with-sea-weeds_1308-30514.jpg'},
+            {id:'city', name:'Город', icon:'🏙️', img:'https://img.freepik.com/free-vector/city-skyline-concept-illustration_114360-892.jpg'}
+        ];
+
+        function switchTab(index) {
+            document.querySelectorAll('.tab, .tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab')[index].classList.add('active');
+            document.querySelectorAll('.tab-content')[index].classList.add('active');
+            if(index === 2) updateMapPoints();
+            if(index === 3) generateGeniallyCode();
+        }
+
+        function renderThemes() {
+            const container = document.getElementById('themeSelector');
+            container.innerHTML = themes.map(t => `
+                <div class="theme-card ${t.id === editorData.theme ? 'selected' : ''}" onclick="selectTheme('${t.id}')">
+                    <div style="font-size:2.5em; margin-bottom:5px;">${t.icon}</div>
+                    <div style="font-weight:bold;">${t.name}</div>
+                </div>
+            `).join('');
+        }
+
+        function selectTheme(id) {
+            editorData.theme = id;
+            editorData.customMap = null;
+            renderThemes();
+            const theme = themes.find(t => t.id === id);
+            document.getElementById('mapEditor').style.backgroundImage = `url('${theme.img}')`;
+        }
+
+        function handleMapUpload(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    editorData.customMap = e.target.result;
+                    document.getElementById('mapEditor').style.backgroundImage = `url('${e.target.result}')`;
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function addQuestion() {
+            const q = {
+                id: Date.now(),
+                type: 'single', // single, multiple, text
+                text: '',
+                answers: [{id: 1, text: '', correct: true}],
+                mapPoint: {x: 50, y: 50}
+            };
+            editorData.questions.push(q);
+            renderQuestions();
+        }
+
+        function renderQuestions() {
+            const container = document.getElementById('questionsList');
+            container.innerHTML = editorData.questions.map((q, idx) => `
+                <div class="section" style="background:white; border: 1px solid #eee; border-left-color: #667eea;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                        <span style="background:#667eea; color:white; padding:4px 12px; border-radius:20px; font-weight:bold;">Вопрос ${idx+1}</span>
+                        <button class="btn btn-danger" onclick="deleteQuestion(${q.id})" style="padding:5px 10px;">🗑️ Удалить</button>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Тип вопроса</label>
+                        <select onchange="updateQType(${q.id}, this.value)">
+                            <option value="single" ${q.type==='single'?'selected':''}>Один правильный ответ</option>
+                            <option value="multiple" ${q.type==='multiple'?'selected':''}>Несколько правильных ответов</option>
+                            <option value="text" ${q.type==='text'?'selected':''}>Ввод текста</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Текст вопроса</label>
+                        <input type="text" placeholder="Например: Сколько планет в Солнечной системе?" value="${q.text}" onchange="updateQText(${q.id}, this.value)">
+                    </div>
+
+                    <div id="answers_container_${q.id}">
+                        ${q.type === 'text' ? `
+                            <div class="form-group">
+                                <label>Правильный ответ</label>
+                                <input type="text" placeholder="Введите правильный ответ..." value="${q.answers[0].text}" onchange="updateAText(${q.id}, ${q.answers[0].id}, this.value)">
+                            </div>
+                        ` : `
+                            <label style="font-size:0.9em; font-weight:bold; display:block; margin-bottom:10px;">Варианты ответов:</label>
+                            ${q.answers.map(a => `
+                                <div class="answer-item">
+                                    <input type="${q.type==='single'?'radio':'checkbox'}" name="correct_${q.id}" ${a.correct?'checked':''} onchange="toggleCorrect(${q.id}, ${a.id})">
+                                    <input type="text" placeholder="Вариант ответа" value="${a.text}" onchange="updateAText(${q.id}, ${a.id}, this.value)">
+                                    <button class="btn btn-secondary" onclick="removeAnswer(${q.id}, ${a.id})" style="color:red; border:none;">✕</button>
+                                </div>
+                            `).join('')}
+                            <button class="btn btn-secondary" onclick="addAnswer(${q.id})" style="width:100%; margin-top:5px; border-style:dashed;">➕ Добавить вариант</button>
+                        `}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateQType(id, type) {
+            const q = editorData.questions.find(q => q.id === id);
+            q.type = type;
+            if(type === 'text') q.answers = [{id: 1, text: '', correct: true}];
+            renderQuestions();
+        }
+
+        function addAnswer(qId) {
+            const q = editorData.questions.find(q => q.id === qId);
+            q.answers.push({id: Date.now(), text: '', correct: false});
+            renderQuestions();
+        }
+
+        function removeAnswer(qId, aId) {
+            const q = editorData.questions.find(q => q.id === qId);
+            if(q.answers.length > 1) {
+                q.answers = q.answers.filter(a => a.id !== aId);
+                renderQuestions();
+            }
+        }
+
+        function toggleCorrect(qId, aId) {
+            const q = editorData.questions.find(q => q.id === qId);
+            if(q.type === 'single') {
+                q.answers.forEach(a => a.correct = (a.id === aId));
+            } else {
+                const a = q.answers.find(a => a.id === aId);
+                a.correct = !a.correct;
+            }
+        }
+
+        function updateQText(id, val) { editorData.questions.find(q => q.id === id).text = val; }
+        function updateAText(qId, aId, val) { 
+            editorData.questions.find(q => q.id === qId).answers.find(a => a.id === aId).text = val; 
+        }
+
+        function deleteQuestion(id) {
+            editorData.questions = editorData.questions.filter(q => q.id !== id);
+            renderQuestions();
+        }
+
+        function updateMapPoints() {
+            const map = document.getElementById('mapEditor');
+            map.innerHTML = editorData.questions.map((q, idx) => `
+                <div class="map-point-editor" id="point_${q.id}" style="left:${q.mapPoint.x}%; top:${q.mapPoint.y}%;" onmousedown="startDrag(event, ${q.id})">
+                    <span class="map-point-number">${idx+1}</span>
+                    <svg viewBox="0 0 24 24" fill="#e74c3c" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 0C7.58 0 4 3.58 4 8c0 5.25 7 13 8 14 1-1 8-8.75 8-14 0-4.42-3.58-8-8-8zm0 11c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z"/>
+                    </svg>
+                </div>
+            `).join('');
+        }
+
+        function startDrag(e, id) {
+            const q = editorData.questions.find(q => q.id === id);
+            const rect = document.getElementById('mapEditor').getBoundingClientRect();
+            document.onmousemove = (ev) => {
+                let x = ((ev.clientX - rect.left) / rect.width) * 100;
+                let y = ((ev.clientY - rect.top) / rect.height) * 100;
+                q.mapPoint.x = Math.max(2, Math.min(98, x));
+                q.mapPoint.y = Math.max(5, Math.min(98, y));
+                const el = document.getElementById(`point_${id}`);
+                el.style.left = q.mapPoint.x + '%';
+                el.style.top = q.mapPoint.y + '%';
+            };
+            document.onmouseup = () => document.onmousemove = null;
+        }
+
+        function generateGeniallyCode() {
+            const gameData = btoa(unescape(encodeURIComponent(JSON.stringify(editorData))));
+            const url = "https://your-hosting.com/game-player.html?d=" + gameData;
+            document.getElementById('geniallyCode').innerText = `<iframe src="${url}" width="100%" height="600" frameborder="0" allowfullscreen="true"></iframe>`;
+        }
+
+        function copyIframe() {
+            navigator.clipboard.writeText(document.getElementById('geniallyCode').innerText);
+            alert("Код для Genially скопирован!");
+        }
+
+        window.onload = () => {
+            renderThemes();
+            selectTheme('pirates');
+            addQuestion();
+        };
+    </script>
+</body>
+</html>
